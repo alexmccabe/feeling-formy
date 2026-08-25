@@ -1,6 +1,9 @@
+import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { ComputedRef } from 'vue';
 
 import { computed } from 'vue';
+
+import type { FormField, FormStore } from './useForm';
 
 import { FormStoreSymbol } from './useForm';
 import { useRequiredInject } from './useInject';
@@ -12,34 +15,27 @@ export type FieldMeta = {
   valid: boolean;
 };
 
-export type FieldState = {
-  handleBlur: () => void;
-  handleChange: (event: unknown) => void;
-  meta: ComputedRef<FieldMeta>;
-  setValue: (name: string, value: unknown) => void;
-  value: unknown;
+export type FieldAttrs = {
+  name: string;
+  onBlur: () => void;
+  onChange: (event: unknown) => void;
 };
 
-function valueFromEvent(event: unknown): unknown {
-  if (event instanceof Event) {
-    const target = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+export type FieldState<TValue> = {
+  attrs: FieldAttrs;
+  errors: ComputedRef<string[]>;
+  meta: ComputedRef<FieldMeta>;
+  setValue: (name: string, value: unknown) => void;
+  value: TValue;
+};
 
-    if (target.type === 'checkbox') {
-      return target.checked;
-    }
+export function useField<TSchema extends StandardSchemaV1, TName extends FormField<TSchema>>(
+  name: TName
+): FieldState<StandardSchemaV1.InferOutput<TSchema>[TName] | undefined> {
+  const store = useRequiredInject<FormStore<TSchema>>(FormStoreSymbol);
 
-    return target.value;
-  }
-
-  return event;
-}
-
-export function useField(name: string): FieldState {
-  const store = useRequiredInject(FormStoreSymbol);
-
-  const modelValue = computed({
-    get: () => store.getFieldValue(name),
-    set: (value) => store.setFieldValue(name, value),
+  const errors = computed(() => {
+    return store.getFieldErrors(name);
   });
 
   const meta = computed<FieldMeta>(() => {
@@ -51,23 +47,36 @@ export function useField(name: string): FieldState {
       initialValue,
       dirty: isDirty,
       touched: isTouched,
-      valid: Object.keys(store.errors.value ?? {}).includes(name) === false,
+      valid: errors.value.length === 0,
     };
   });
 
-  function handleBlur() {
+  const attrs = {
+    name,
+    onBlur: handleBlur,
+    onChange: handleChange,
+  };
+
+  async function handleBlur() {
     store.setFieldTouched(name, true);
+    await store.validate();
   }
 
-  function handleChange(event: unknown) {
-    store.setFieldValue(name, valueFromEvent(event));
+  async function handleChange() {
+    await store.validate();
   }
 
   return {
+    attrs,
+    errors,
     meta,
     setValue: store.setFieldValue,
-    handleChange,
-    handleBlur,
-    value: modelValue,
+
+    get value() {
+      return store.getFieldValue(name);
+    },
+    set value(value: unknown) {
+      store.setFieldValue(name, value);
+    },
   };
 }

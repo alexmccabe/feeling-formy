@@ -1,10 +1,13 @@
 <script setup lang="ts" generic="TSchema extends StandardSchemaV1">
 import type { StandardSchemaV1 } from '@standard-schema/spec';
+import type { DeepReadonly } from 'vue';
+
+import type { DeepPartial } from '../types/utils';
 
 import { useForm } from '../composables/useForm';
 
 type FormyFormProps = {
-  initialValues?: Record<string, unknown>;
+  initialValues?: DeepReadonly<DeepPartial<StandardSchemaV1.InferInput<TSchema>>>;
   name?: string;
   schema?: TSchema;
   validateOnMount?: boolean;
@@ -18,12 +21,18 @@ const form = useForm({
 });
 
 defineExpose(form);
+
+const onSubmit = form.handleSubmit(() => {
+  console.log('success');
+});
 </script>
 
 <template>
-  <pre>{{ form.meta }}</pre>
-  <pre>{{ form.errors }}</pre>
-  <pre>{{ form.values }}</pre>
+  <form :name @submit="onSubmit">
+    <code class="code">
+      <pre>{{ form }}</pre>
+    </code>
 
-  <slot :errors="form.errors" :values="form.values" />
+    <slot :errors="form.errors" :values="form.values" />
+  </form>
 </template>
