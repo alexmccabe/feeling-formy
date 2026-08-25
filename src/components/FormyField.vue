@@ -1,21 +1,26 @@
 <script setup lang="ts" generic="TSchema extends StandardSchemaV1, TName extends FormField<TSchema>">
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
-import type { FormField } from '../composables/useForm';
+import type { FieldState, FieldValue, FormField, FormStore } from '../types/form';
 
 import { useField } from '../composables/useField';
 
 type FormyFieldProps = {
+  form: FormStore<TSchema>;
   name: TName;
 };
 
-const props = defineProps<FormyFieldProps>();
+type FormyFieldSlots = {
+  default: (props: FieldState<FieldValue<TSchema, TName>>) => unknown;
+};
 
-const field = useField<TSchema, TName>(props.name);
+const props = defineProps<FormyFieldProps>();
+const field = useField<TSchema, TName>(props.form, props.name);
+
+defineSlots<FormyFieldSlots>();
+defineOptions({ inheritAttrs: false });
 </script>
 
 <template>
-  <div>
-    <slot v-bind="field" />
-  </div>
+  <slot v-bind="field" />
 </template>

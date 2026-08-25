@@ -1,21 +1,26 @@
 <script setup lang="ts" generic="TSchema extends StandardSchemaV1">
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { DeepReadonly } from 'vue';
 
-import type { DeepPartial } from '../types/utils';
+import type { FormInitialValues, FormStore } from '../types/form';
 
 import { useForm } from '../composables/useForm';
 
 type FormyFormProps = {
-  initialValues?: DeepReadonly<DeepPartial<StandardSchemaV1.InferInput<TSchema>>>;
+  initialValues?: FormInitialValues<TSchema>;
   name?: string;
   schema?: TSchema;
   validateOnMount?: boolean;
 };
 
+type FormyFormSlots = {
+  default: (props: FormStore<TSchema>) => unknown;
+};
+
 const props = defineProps<FormyFormProps>();
 
-const form = useForm({
+defineSlots<FormyFormSlots>();
+
+const form = useForm<TSchema>({
   initialValues: props.initialValues,
   schema: props.schema,
 });
@@ -23,7 +28,7 @@ const form = useForm({
 defineExpose(form);
 
 const onSubmit = form.handleSubmit(() => {
-  console.log('success');
+  // console.log('success');
 });
 </script>
 
@@ -33,6 +38,6 @@ const onSubmit = form.handleSubmit(() => {
       <pre>{{ form }}</pre>
     </code>
 
-    <slot :errors="form.errors" :values="form.values" />
+    <slot v-bind="form" />
   </form>
 </template>

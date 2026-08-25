@@ -1,52 +1,32 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { ComputedRef, DeepReadonly, InjectionKey, MaybeRef, Ref } from 'vue';
+import type { InjectionKey } from 'vue';
 
 import { computed, provide, reactive, readonly, ref, toRaw, toValue } from 'vue';
 
-import type { DeepPartial } from '../types/utils';
+import type {
+  FormErrors,
+  FormField,
+  FormInitialValues,
+  FormMeta,
+  FormOutput,
+  FormStore,
+  UseFormOptions,
+} from '../types/form';
+
+export type {
+  FormErrors,
+  FormField,
+  FormInitialValues,
+  FormInput,
+  FormMeta,
+  FormOutput,
+  FormStore,
+  FormValues,
+  UseFormOptions,
+  ValidationEvent,
+} from '../types/form';
 
 import { isEqual } from '../utilities/isEqual';
-
-export type FormErrors = Partial<Record<string, string[]>>;
-export type FormValues = Record<string, unknown>;
-
-export type FormMeta<TSchema extends StandardSchemaV1 = StandardSchemaV1> = {
-  dirty: boolean;
-  initialValues: DeepReadonly<DeepPartial<StandardSchemaV1.InferInput<TSchema>>>;
-  submitCount: number;
-  touched: boolean;
-  valid: boolean;
-};
-
-export type FormStore<TSchema extends StandardSchemaV1 = StandardSchemaV1> = {
-  errors: DeepReadonly<Ref<FormErrors>>;
-  getFieldErrors: (name: string) => string[];
-  getFieldValue: <TField extends FormField<TSchema>>(
-    name: TField
-  ) => StandardSchemaV1.InferOutput<TSchema>[TField] | undefined;
-  handleSubmit: (callback?: (values: StandardSchemaV1.InferOutput<TSchema>) => void) => (event: Event) => Promise<void>;
-  hasChanges: ComputedRef<boolean>;
-  isFieldDirty: (name: string) => boolean;
-  isFieldTouched: (name: string) => boolean;
-  meta: ComputedRef<FormMeta>;
-  setFieldTouched: (name: string, value: boolean) => void;
-  setFieldValue: (name: string, value: unknown) => void;
-  validate: () => Promise<{ errors: FormErrors; valid: boolean }>;
-  values: DeepReadonly<StandardSchemaV1.InferOutput<TSchema>>;
-};
-
-export type ValidationEvent = 'blur' | 'input' | 'never' | 'submit';
-
-export type UseFormOptions<TSchema extends StandardSchemaV1 = StandardSchemaV1> = {
-  initialValues?: MaybeRef<DeepPartial<StandardSchemaV1.InferInput<TSchema>>>;
-
-  revalidateOn?: ValidationEvent;
-  schema?: TSchema;
-  validateOn?: ValidationEvent;
-};
-
-export type FormField<TSchema extends StandardSchemaV1 = StandardSchemaV1> =
-  keyof StandardSchemaV1.InferInput<TSchema> & string;
 
 export const FormStoreSymbol: InjectionKey<FormStore> = Symbol.for('Formy:FormStore');
 
@@ -88,9 +68,9 @@ export function useForm<TSchema extends StandardSchemaV1 = StandardSchemaV1>(
     ...options,
   } satisfies UseFormOptions<TSchema>;
 
-  const initialValues = structuredClone(toRaw(opts.initialValues) ?? {});
+  const initialValues = structuredClone(toRaw(opts.initialValues) ?? ({} as FormInitialValues<TSchema>));
 
-  const values = ref<FormValues>(structuredClone(toRaw(opts.initialValues) ?? {}));
+  const values = ref<FormOutput<TSchema>>(structuredClone(toRaw(opts.initialValues) ?? {}));
 
   const hasChanges = computed(() => !isEqual(values.value, initialValues));
   const errors = ref<FormErrors>({});
@@ -106,20 +86,20 @@ export function useForm<TSchema extends StandardSchemaV1 = StandardSchemaV1>(
       submitCount: submitCount.value,
       touched: touchedFields.size > 0,
       valid: Object.keys(errors.value).length === 0,
-    } satisfies FormMeta;
+    } satisfies FormMeta<TSchema>;
   });
 
   function getFieldErrors(name: string) {
     return errors.value[name] ?? [];
   }
 
-  function getFieldValue(name: string) {
+  function getFieldValue(name: FormField<TSchema>) {
     const rawValues = toValue(values);
 
     return rawValues[name];
   }
 
-  function handleSubmit(callback?: (values: StandardSchemaV1.InferOutput<TSchema>) => void) {
+  function handleSubmit(callback?: (values: FormOutput<TSchema>) => void) {
     return async (event: Event) => {
       if (event instanceof Event) {
         event.preventDefault();
@@ -184,7 +164,7 @@ export function useForm<TSchema extends StandardSchemaV1 = StandardSchemaV1>(
     return { errors: groupedErrors, valid: !result.issues };
   }
 
-  const store = {
+  const store: FormStore<TSchema> = {
     errors: readonly(errors),
     hasChanges,
     meta,
@@ -201,7 +181,7 @@ export function useForm<TSchema extends StandardSchemaV1 = StandardSchemaV1>(
     setFieldValue,
     setFieldTouched,
     validate,
-  } satisfies FormStore;
+  };
 
   provide(FormStoreSymbol, store);
 

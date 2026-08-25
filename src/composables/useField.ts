@@ -1,47 +1,23 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { ComputedRef } from 'vue';
 
 import { computed } from 'vue';
 
-import type { FormField, FormStore } from './useForm';
+import type { FieldMeta, FieldValue, FormField, FormStore } from '../types/form';
 
-import { FormStoreSymbol } from './useForm';
-import { useRequiredInject } from './useInject';
-
-export type FieldMeta = {
-  dirty: boolean;
-  initialValue?: unknown;
-  touched: boolean;
-  valid: boolean;
-};
-
-export type FieldAttrs = {
-  name: string;
-  onBlur: () => void;
-  onChange: (event: unknown) => void;
-};
-
-export type FieldState<TValue> = {
-  attrs: FieldAttrs;
-  errors: ComputedRef<string[]>;
-  meta: ComputedRef<FieldMeta>;
-  setValue: (name: string, value: unknown) => void;
-  value: TValue;
-};
+export type { FieldAttrs, FieldMeta, FieldState, FieldValue } from '../types/form';
 
 export function useField<TSchema extends StandardSchemaV1, TName extends FormField<TSchema>>(
+  form: FormStore<TSchema>,
   name: TName
-): FieldState<StandardSchemaV1.InferOutput<TSchema>[TName] | undefined> {
-  const store = useRequiredInject<FormStore<TSchema>>(FormStoreSymbol);
-
+) {
   const errors = computed(() => {
-    return store.getFieldErrors(name);
+    return form.getFieldErrors(name);
   });
 
   const meta = computed<FieldMeta>(() => {
-    const initialValue = store.meta.value.initialValues[name];
-    const isDirty = store.isFieldDirty(name);
-    const isTouched = store.isFieldTouched(name);
+    const initialValue = form.meta.value.initialValues[name];
+    const isDirty = form.isFieldDirty(name);
+    const isTouched = form.isFieldTouched(name);
 
     return {
       initialValue,
@@ -58,25 +34,27 @@ export function useField<TSchema extends StandardSchemaV1, TName extends FormFie
   };
 
   async function handleBlur() {
-    store.setFieldTouched(name, true);
-    await store.validate();
+    form.setFieldTouched(name, true);
+    await form.validate();
   }
 
   async function handleChange() {
-    await store.validate();
+    console.log('change');
+
+    await form.validate();
   }
 
   return {
     attrs,
     errors,
     meta,
-    setValue: store.setFieldValue,
+    setValue: form.setFieldValue,
 
-    get value() {
-      return store.getFieldValue(name);
+    get value(): FieldValue<TSchema, TName> {
+      return form.getFieldValue(name);
     },
-    set value(value: unknown) {
-      store.setFieldValue(name, value);
+    set value(value: FieldValue<TSchema, TName>) {
+      form.setFieldValue(name, value);
     },
   };
 }
