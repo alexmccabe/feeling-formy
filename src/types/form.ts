@@ -1,5 +1,5 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { ComputedRef, DeepReadonly, Ref } from 'vue';
+import type { ComputedRef, DeepReadonly } from 'vue';
 
 import type { DeepPartial } from './utils';
 
@@ -29,17 +29,21 @@ export type UseFormOptions<TSchema extends StandardSchemaV1 = StandardSchemaV1> 
   validateOn?: ValidationEvent;
 };
 
+export type FieldValue<TSchema extends StandardSchemaV1, TName extends FormField<TSchema>> = FormInput<TSchema>[TName];
+
 export type FormStore<TSchema extends StandardSchemaV1 = StandardSchemaV1> = {
-  errors: DeepReadonly<Ref<FormErrors>>;
+  errors: FormErrors;
   getFieldErrors: (name: string) => string[];
   getFieldValue: <TField extends FormField<TSchema>>(name: TField) => FormOutput<TSchema>[TField];
   handleSubmit: (callback?: (values: FormOutput<TSchema>) => void) => (event: Event) => Promise<void>;
   hasChanges: ComputedRef<boolean>;
-  isFieldDirty: (name: string) => boolean;
-  isFieldTouched: (name: string) => boolean;
+  isFieldDirty: (name: FormField<TSchema>) => boolean;
+  isFieldTouched: (name: FormField<TSchema>) => boolean;
   meta: ComputedRef<FormMeta<TSchema>>;
-  setFieldTouched: (name: string, value: boolean) => void;
-  setFieldValue: (name: string, value: unknown) => void;
+  reset: () => void;
+  resetField: (name: FormField<TSchema>) => void;
+  setFieldTouched: (name: FormField<TSchema>, value: boolean) => void;
+  setFieldValue: <TName extends FormField<TSchema>>(name: TName, value: FieldValue<TSchema, TName>) => void;
   validate: () => Promise<{ errors: FormErrors; valid: boolean }>;
   values: DeepReadonly<FormInput<TSchema>>;
 };
@@ -57,12 +61,14 @@ export type FieldAttrs = {
   onChange: (event: unknown) => void;
 };
 
-export type FieldValue<TSchema extends StandardSchemaV1, TName extends FormField<TSchema>> = FormInput<TSchema>[TName];
-
-export type FieldState<TValue> = {
+export type FieldState<
+  TSchema extends StandardSchemaV1,
+  TName extends FormField<TSchema>,
+  TValue extends FieldValue<TSchema, TName>,
+> = {
   attrs: FieldAttrs;
   errors: ComputedRef<string[]>;
   meta: ComputedRef<FieldMeta>;
-  setValue: (name: string, value: unknown) => void;
+  setValue: (name: TName, value: FieldValue<TSchema, TName>) => void;
   value: TValue;
 };

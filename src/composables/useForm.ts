@@ -4,6 +4,7 @@ import type { InjectionKey } from 'vue';
 import { computed, provide, reactive, readonly, ref, toRaw, toValue } from 'vue';
 
 import type {
+  FieldValue,
   FormErrors,
   FormField,
   FormInitialValues,
@@ -27,8 +28,10 @@ export type {
 } from '../types/form';
 
 import { isEqual } from '../utilities/isEqual';
+import { omit } from '../utilities/omit';
 
-export const FormStoreSymbol: InjectionKey<FormStore> = Symbol.for('Formy:FormStore');
+/* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+export const FormStoreSymbol = Symbol.for('Formy:FormStore') as InjectionKey<FormStore<any>>;
 
 function toDotPath(segments: (number | string)[]) {
   return segments.reduce<string>((path, segment, index) => {
@@ -107,7 +110,7 @@ export function useForm<TSchema extends StandardSchemaV1 = StandardSchemaV1>(
       }
 
       submitCount.value = submitCount.value + 1;
-      Object.keys(values).forEach((key) => setFieldTouched(key, true));
+      Object.keys(values).forEach((key) => setFieldTouched(key as FormField<TSchema>, true));
 
       const { valid } = await validate();
 
@@ -121,13 +124,13 @@ export function useForm<TSchema extends StandardSchemaV1 = StandardSchemaV1>(
     };
   }
 
-  function setFieldValue(name: string, value: unknown) {
+  function setFieldValue<TName extends FormField<TSchema>>(name: TName, value: FieldValue<TSchema, TName>) {
     values.value[name] = value;
 
     dirtyFields.add(name);
   }
 
-  function setFieldTouched(name: string, value: boolean) {
+  function setFieldTouched(name: FormField<TSchema>, value: boolean) {
     if (value) {
       touchedFields.add(name);
 
@@ -137,12 +140,27 @@ export function useForm<TSchema extends StandardSchemaV1 = StandardSchemaV1>(
     touchedFields.delete(name);
   }
 
-  function isFieldTouched(name: string) {
+  function isFieldTouched(name: FormField<TSchema>) {
     return touchedFields.has(name);
   }
 
-  function isFieldDirty(name: string) {
+  function isFieldDirty(name: FormField<TSchema>) {
     return dirtyFields.has(name);
+  }
+
+  function reset() {
+    errors.value = {};
+    submitCount.value = 0;
+    values.value = initialValues;
+    dirtyFields.clear();
+    touchedFields.clear();
+  }
+
+  function resetField(name: FormField<TSchema>) {
+    errors.value = omit(errors.value, name);
+    setFieldValue(name, initialValues[name]);
+    dirtyFields.delete(name);
+    touchedFields.delete(name);
   }
 
   // function shouldValidate() {}
@@ -165,9 +183,12 @@ export function useForm<TSchema extends StandardSchemaV1 = StandardSchemaV1>(
   }
 
   const store: FormStore<TSchema> = {
-    errors: readonly(errors),
     hasChanges,
     meta,
+
+    get errors() {
+      return errors.value;
+    },
 
     get values() {
       return values.value;
@@ -178,6 +199,8 @@ export function useForm<TSchema extends StandardSchemaV1 = StandardSchemaV1>(
     handleSubmit,
     isFieldDirty,
     isFieldTouched,
+    reset,
+    resetField,
     setFieldValue,
     setFieldTouched,
     validate,

@@ -11,7 +11,7 @@ type FormyFieldProps = {
 };
 
 type FormyFieldSlots = {
-  default: (props: FieldState<FieldValue<TSchema, TName>>) => unknown;
+  default: (props: FieldState<TSchema, TName, FieldValue<TSchema, TName>>) => void;
 };
 
 const props = defineProps<FormyFieldProps>();

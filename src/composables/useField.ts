@@ -39,8 +39,6 @@ export function useField<TSchema extends StandardSchemaV1, TName extends FormFie
   }
 
   async function handleChange() {
-    console.log('change');
-
     await form.validate();
   }
 
